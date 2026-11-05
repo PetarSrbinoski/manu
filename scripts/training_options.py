@@ -7,7 +7,7 @@ import math
 import os
 from pathlib import Path
 
-import docs.config as settings
+import config as settings
 
 
 def scientific_recipe() -> dict:

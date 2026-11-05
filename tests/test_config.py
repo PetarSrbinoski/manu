@@ -1,5 +1,5 @@
 import pytest
-import docs.config as config
+import config as config
 from scripts.training_options import parse_args, scientific_recipe
 
 

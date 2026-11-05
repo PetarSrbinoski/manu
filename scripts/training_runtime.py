@@ -20,7 +20,7 @@ import sys
 import time
 from typing import Any
 
-import docs.config as settings
+import config as settings
 
 UPSTREAM = '81129243db3c868370a7664c9adc2ad52609484f'
 FORMAT_VERSION = 1

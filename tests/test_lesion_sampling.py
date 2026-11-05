@@ -9,7 +9,7 @@ import pytest
 import torch
 from monai.data import MetaTensor
 
-import docs.config as config
+import config as config
 from scripts.lesion_sampling import LesionBalancedCropd, LesionIndexCache, lesion_index
 from scripts.training_data import training_transforms
 from scripts.training_options import parse_args, resolved_config

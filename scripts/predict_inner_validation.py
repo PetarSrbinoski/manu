@@ -8,7 +8,7 @@ import sys
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import docs.config as settings
+import config as settings
 from scripts.analysis_common import load_splits, new_report, provenance, verify_case
 from scripts.training_data import build_transforms, export_prediction, fold_cases, prepare_case, predict_volume
 from scripts.training_runtime import atomic_json, build_model, file_hash, implementation_hash, compatible_config
