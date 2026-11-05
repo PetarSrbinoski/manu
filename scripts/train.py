@@ -21,7 +21,7 @@ from typing import Any
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import config as settings
+import docs.config as settings
 from scripts.preprocessing_cache import PreprocessingCache
 from scripts.training_data import (
     Case, TrainingDataset, binary_prediction, build_transforms, discover_cases,

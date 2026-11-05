@@ -19,7 +19,7 @@ import time
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import config as settings
+import docs.config as settings
 from scripts.analysis_common import (load_splits, new_report, provenance,
                                      verify_case, write_csv)
 from scripts.training_data import fold_cases

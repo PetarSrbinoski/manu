@@ -7,7 +7,7 @@ import pytest
 import torch
 from monai.losses import DiceLoss
 
-import config
+import docs.config as config
 from scripts.training_options import parse_args, resolved_config
 from scripts.training_runtime import (build_loss, training_loss, implementation_hash,
                                       compatible_config, LOSS_PREDECESSOR, CLEANUP_PREDECESSOR)

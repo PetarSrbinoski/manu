@@ -16,7 +16,7 @@ from pathlib import Path
 import random
 import time
 
-import config as settings
+import docs.config as settings
 from scripts.preprocessing_cache import PreprocessingCache
 from scripts.training_runtime import (FORMAT_VERSION, LOGGER, atomic_json, compatible_config,
                               elapsed_time, file_hash, identity, inference_forward, log_progress)

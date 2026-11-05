@@ -204,7 +204,7 @@ class SamplingTests(unittest.TestCase):
         import torch
         from monai.data import MetaTensor
         from scripts.audit_sampling import audit_volume
-        import config
+        import docs.config as config
         torch.set_num_threads(1)
         gt = torch.zeros((1, 80, 80, 80))
         gt[:, 10:12, 10:12, 10:12] = 1
