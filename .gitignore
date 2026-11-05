@@ -1,5 +1,6 @@
 data/
 .mypy_cache/
+# ours
 .venv/
 results/
 experiments/
@@ -9,3 +10,12 @@ lymphoma-segmentation-dnn/
 answers/
 checkpoints/
 autopet-3-submission/
+# Petar's
+.*/
+runs/
+*.pyc
+*.md
+!architecture-cleanup-and-pilot-results-summary.md
+!BASELINE_AND_AUTOPET3.md
+tests/
+.scratch/
