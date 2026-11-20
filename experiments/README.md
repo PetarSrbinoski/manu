@@ -1,0 +1,15 @@
+# MANU experiments
+
+This directory contains only README files. Start here to find a study's protocol and evidence. The [method index](../methods/README.md) owns implementation links. The [research backlog](../docs/TODO.md) lists work that has not started.
+
+| Experiment | Scope | Status |
+|---|---|---|
+| [MANU U-Net](manu-unet/README.md) | The shared PyTorch/MONAI pipeline, the 96³ and 128³ comparison, and the 128³ sampling/loss pilot | The completed 128³ five-fold run is the current research baseline. |
+| [Legacy 10-epoch baseline](legacy-10-epoch/README.md) | The earlier Microsoft U-Net run and its historical comparisons | Archived. Its comparator B is not the current MANU baseline. |
+
+## Start a new experiment
+
+1. Choose a stable lower-case, hyphenated study ID. Add `experiments/<study-id>/README.md` and register it in the table above. Record the research question, method and comparator, split roles, checkpoint rule, metrics, and code or model revisions. Record any known training overlap.
+2. Describe the protocol and overrides in the study README. Put reusable training, inference, preprocessing, prompts and dependencies in `methods/<method_id>/`. A cross-method study links to each method instead of copying its code.
+3. Send generated outputs to a fresh `runs/<method_id>/<study-id>/<run-id>/` directory. Use it for resolved settings, split identity, source and model revisions, logs, checkpoints, predictions and reports. Keep variants in separate run directories. Resume an existing run only if its recorded settings and identities still match.
+4. Put approved, lightweight summaries in `docs/research-results/YYYY-MM-DD-<study-id>.md` and link them from the study README. State the cohort, split role, metrics and limitations. Keep raw logs, scans, masks, checkpoints and credentials out of Git. Check `git diff --cached --name-only` before committing to catch files that ignore rules miss. Do not overwrite historical records or relocate existing runs to fit the new convention.
