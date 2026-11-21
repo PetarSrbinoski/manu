@@ -10,7 +10,8 @@ from monai.losses import DiceLoss
 import config as config
 from scripts.training_options import parse_args, resolved_config
 from scripts.training_runtime import (build_loss, training_loss, implementation_hash,
-                                      compatible_config, LOSS_PREDECESSOR, CLEANUP_PREDECESSOR)
+                                      compatible_config, LOSS_PREDECESSOR, CLEANUP_PREDECESSOR,
+                                      SOURCE_CHAIN_PREDECESSOR)
 from scripts import train_sampling_pilot as pilot
 
 
@@ -59,14 +60,15 @@ def test_loss_metadata_and_weights_prevent_incompatible_resume():
     assert not compatible_config(old, combined)
 
 
+@pytest.mark.parametrize('predecessor', [CLEANUP_PREDECESSOR, SOURCE_CHAIN_PREDECESSOR])
 @pytest.mark.parametrize('sampling,loss', [('voxel', 'dice'), ('lesion-balanced', 'dice'),
                                         ('lesion-balanced', 'dice-ce')])
-def test_cleanup_resume_only_changes_the_exact_source_identity(sampling, loss):
+def test_resume_only_changes_the_exact_source_identity(sampling, loss, predecessor):
     env = {'packages': {'torch': 'test'}, 'script_sha256': implementation_hash()}
     args = parse_args(['--fold', '0', '--sampling', sampling, '--loss', loss])
     current = resolved_config(args, 'split', env, torch.device('cpu'), 1)[0]
     saved = deepcopy(current)
-    saved['script_sha256'] = CLEANUP_PREDECESSOR
+    saved['script_sha256'] = predecessor
     assert compatible_config(saved, current)
     for section, field, value in [('scientific', 'lr', 1.), ('scientific', 'patch', 256),
                                   ('scientific', 'loss', 'other'), ('versions', 'torch', 'other'),
@@ -80,20 +82,24 @@ def test_cleanup_resume_only_changes_the_exact_source_identity(sampling, loss):
     assert not compatible_config(missing_sampling, current)
 
 
-@pytest.mark.parametrize('change', [None, 'trainer', 'launcher', 'config', 'metrics', 'criteria', 'commands'])
-def test_cleanup_protocol_migration_preserves_original_and_rejects_other_changes(tmp_path, change):
+@pytest.mark.parametrize('predecessors', [(CLEANUP_PREDECESSOR, pilot.CLEANUP_PILOT_PREDECESSOR),
+                                          (SOURCE_CHAIN_PREDECESSOR, pilot.SOURCE_CHAIN_PILOT_PREDECESSOR)])
+@pytest.mark.parametrize('change', [None, 'trainer', 'launcher', 'config', 'metrics', 'evaluator', 'criteria', 'commands'])
+def test_protocol_migration_preserves_original_and_rejects_other_changes(tmp_path, change, predecessors):
     splits = tmp_path / 'splits.json'
     splits.write_text('{}')
     root = tmp_path / 'pilot'
     current = pilot.freeze_protocol(root, splits)
     saved = deepcopy(current)
-    saved['trainer_sha256'] = CLEANUP_PREDECESSOR
-    saved['pilot_launcher_sha256'] = pilot.CLEANUP_PILOT_PREDECESSOR
+    del saved['pilot_source_sha256']
+    saved['trainer_sha256'], saved['pilot_launcher_sha256'] = predecessors
+    saved['metric_source_sha256']['evaluate_segmentation.py'] = pilot.PRE_MIGRATION_EVALUATOR
     if change in ('trainer', 'launcher', 'config'):
         field = {'trainer': 'trainer_sha256', 'launcher': 'pilot_launcher_sha256', 'config': 'config_sha256'}[change]
         saved[field] = 'unknown'
-    elif change == 'metrics':
-        saved['metric_source_sha256']['segmentation_metrics.py'] = 'unknown'
+    elif change in ('metrics', 'evaluator'):
+        name = 'segmentation_metrics.py' if change == 'metrics' else 'evaluate_segmentation.py'
+        saved['metric_source_sha256'][name] = 'unknown'
     elif change == 'criteria':
         saved['criteria']['minimum_small_recall_gain'] = .9
     elif change == 'commands':
@@ -101,15 +107,19 @@ def test_cleanup_protocol_migration_preserves_original_and_rejects_other_changes
     path = root / 'pilot_protocol.json'
     original = json.dumps(saved)
     path.write_text(original)
+    migration_path = root / 'source-chain-protocol-migration.json'
     if change:
         with pytest.raises(ValueError, match='changed'):
             pilot.freeze_protocol(root, splits, require_existing=True)
-        assert not (root / 'cleanup-protocol-migration.json').exists()
+        assert not migration_path.exists()
     else:
         assert pilot.freeze_protocol(root, splits, require_existing=True) == saved
-        migration = json.loads((root / 'cleanup-protocol-migration.json').read_text())
+        raw = migration_path.read_bytes()
+        migration = json.loads(raw)
         assert migration['original_protocol'] == saved
         assert migration['current_protocol'] == current
+        assert pilot.freeze_protocol(root, splits, require_existing=True) == saved
+        assert migration_path.read_bytes() == raw
     assert path.read_text() == original
 
 
@@ -166,6 +176,12 @@ def test_arm_validation_only_ignores_the_intended_comparison_factor():
         args = parse_args(['--fold', '0', '--patch', '128', '--sampling', sampling, '--loss', loss])
         configs[arm] = resolved_config(args, 'split', env, torch.device('cpu'), 1)[0]
     pilot.validate_arm_configs(configs)
+    mixed = deepcopy(configs)
+    mixed['voxel']['script_sha256'] = SOURCE_CHAIN_PREDECESSOR
+    pilot.validate_arm_configs(mixed)
+    mixed['voxel']['script_sha256'] = 'unreviewed'
+    with pytest.raises(ValueError, match='differ in settings/source'):
+        pilot.validate_arm_configs(mixed)
     changed = deepcopy(configs)
     changed['lesion-balanced-dice-ce']['scientific']['lr'] *= 2
     with pytest.raises(ValueError, match='beyond the intended loss'):

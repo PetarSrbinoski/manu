@@ -43,6 +43,18 @@ SAMPLING_PREDECESSOR = '5dcfa064fe0ae77ceb93f662d3416f05b8f1c8682db318b509e7cf27
 LOSS_PREDECESSOR = 'af140d0e766ebf2023b4e82b407774061792857471be53fdf8b039f33b011cc8'
 # Exact trainer before removing unused forwarding imports from train.py.
 CLEANUP_PREDECESSOR = '4bcbfa2cc1457a49e1d4cee3deaaba133ababe842f870b28f933a91e8cdbc972'
+# Last trainer identity before pinning the full source chain (08e6399).
+SOURCE_CHAIN_PREDECESSOR = '6d4ef99a578281ab8e4ff8fefc5f08fa1174d5b4bf4f0d4b9a8745137253b5f6'
+SOURCE_ROOT = Path(__file__).resolve().parents[2]
+TRAINER_SOURCES = (
+    'methods/__init__.py', 'methods/manu_unet/__init__.py',
+    'methods/manu_unet/train.py', 'methods/manu_unet/training_data.py',
+    'methods/manu_unet/training_options.py', 'methods/manu_unet/training_runtime.py',
+    'methods/manu_unet/preprocessing_cache.py', 'methods/manu_unet/lesion_sampling.py',
+    'scripts/__init__.py', 'scripts/train.py', 'scripts/training_data.py',
+    'scripts/training_options.py', 'scripts/training_runtime.py',
+    'scripts/preprocessing_cache.py', 'scripts/lesion_sampling.py',
+)
 # Fixed migration contract, independent of user-editable defaults. The pilot had
 # no stopping policy; this adoption cannot stop it before the completed epoch 50.
 PILOT_STOPPING_POLICY = {'patience': 25, 'min_delta': 0.001, 'min_epochs': 100}
@@ -271,21 +283,39 @@ def restore_checkpoint(path: Path, model, optimizer, scheduler, scaler,
     return state
 
 
+def source_hashes(paths: tuple[str, ...]) -> dict[str, str]:
+    return {path: file_hash(SOURCE_ROOT / path) for path in paths}
+
+
 def implementation_hash() -> str:
-    return identity({name: file_hash(Path(__file__).with_name(name))
-                     for name in ('train.py', 'training_data.py', 'training_runtime.py',
-                                  'training_options.py', 'preprocessing_cache.py', '__init__.py', 'lesion_sampling.py')})
+    return identity({'schema': 'manu-unet-trainer-source-v2', 'files': source_hashes(TRAINER_SOURCES)})
+
+
+def approved_source_migration(kind: str, destination: str) -> bool:
+    # Keep the reviewed destination pins in data to avoid hashing a file that
+    # contains its own digest. An ordinary source edit must not refresh these pins.
+    try:
+        pins = json.loads((SOURCE_ROOT / 'methods/manu_unet/source_migrations.json').read_text())
+    except (OSError, ValueError):
+        return False
+    return isinstance(pins, dict) and pins.get(kind) == destination
 
 
 def compatible_config(saved: dict, current: dict) -> bool:
     """Allow only verified source migrations with matching experiment settings."""
     if saved == current:
         return True
-    if (saved.get('script_sha256') not in (AMP_OVERFLOW_PREDECESSOR, AMP_FORWARD_PREDECESSOR, PILOT_PREDECESSOR, REFACTOR_PREDECESSOR, SCRIPTS_PREDECESSOR, PATHS_PREDECESSOR, SAMPLING_PREDECESSOR, LOSS_PREDECESSOR, CLEANUP_PREDECESSOR)
-            or current.get('script_sha256') != implementation_hash()):
+    source = saved.get('script_sha256')
+    if source not in (AMP_OVERFLOW_PREDECESSOR, AMP_FORWARD_PREDECESSOR, PILOT_PREDECESSOR,
+                      REFACTOR_PREDECESSOR, SCRIPTS_PREDECESSOR, PATHS_PREDECESSOR,
+                      SAMPLING_PREDECESSOR, LOSS_PREDECESSOR, CLEANUP_PREDECESSOR,
+                      SOURCE_CHAIN_PREDECESSOR):
         return False
-    migrated = {**saved, 'script_sha256': current['script_sha256']}
-    if saved['script_sha256'] == CLEANUP_PREDECESSOR:
+    destination = implementation_hash()
+    if current.get('script_sha256') != destination or not approved_source_migration('trainer_v2', destination):
+        return False
+    migrated = {**saved, 'script_sha256': destination}
+    if source in (CLEANUP_PREDECESSOR, SOURCE_CHAIN_PREDECESSOR):
         return migrated == current
     migrated['scientific'] = {**saved.get('scientific', {})}
     migrated['scientific'].setdefault('patch_sampling', 'voxel')
@@ -391,6 +421,8 @@ def save_run_record(output: Path, record: dict, resume: bool) -> None:
                                    'Optional combined loss added; existing Dice loss and sampling unchanged'),
                 CLEANUP_PREDECESSOR: ('cleanup', 'Applying verified training-import cleanup',
                                       'Unused forwarding imports removed; training behavior unchanged'),
+                SOURCE_CHAIN_PREDECESSOR: ('source-chain', 'Applying verified source identity upgrade',
+                                           'Pin the executed trainer and compatibility adapters'),
             }
             name, message, reason = migrations[source]
             LOGGER.warning('%s | %s | remaining scientific/resource settings, data identity and versions unchanged',

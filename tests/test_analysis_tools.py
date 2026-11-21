@@ -169,12 +169,16 @@ class InputTests(unittest.TestCase):
             from scripts.audit_sampling import select_training
             selected = select_training(recovered, manifest, 0, 2, 9)
             self.assertTrue(all(c.patient in manifest['folds'][0]['train'] for c in selected))
-            config = {'split_id': manifest['identity'], 'scientific': {'smoke': False}}
+            from methods.manu_unet.training_runtime import SOURCE_CHAIN_PREDECESSOR, implementation_hash
+            config = {'split_id': manifest['identity'], 'scientific': {'smoke': False},
+                      'script_sha256': implementation_hash()}
             (root / 'run/fold_0').mkdir(parents=True)
             (root / 'run/run.json').write_text(json.dumps({'config': config}))
-            (root / 'run/fold_0/complete.json').write_text(json.dumps({
-                'config': config, 'split_id': manifest['identity'],
-                'held_out_cases': [c.id for c in recovered if c.patient in manifest['folds'][0]['held_out']]}))
+            complete_path = root / 'run/fold_0/complete.json'
+            complete = {'config': {**config, 'script_sha256': SOURCE_CHAIN_PREDECESSOR},
+                        'split_id': manifest['identity'],
+                        'held_out_cases': [c.id for c in recovered if c.patient in manifest['folds'][0]['held_out']]}
+            complete_path.write_text(json.dumps(complete))
             for c in recovered:
                 if c.patient in manifest['folds'][0]['held_out']:
                     path = root / 'run/fold_0/predictions' / c.id / 'SEG_pred.nii.gz'
@@ -182,6 +186,12 @@ class InputTests(unittest.TestCase):
                     path.touch()
             entries = run_entries(root / 'run', splits, root / 'data', '0')
             self.assertEqual(len(entries), len([c for c in recovered if c.patient in manifest['folds'][0]['held_out']]))
+            complete['config']['script_sha256'] = 'unknown'
+            complete_path.write_text(json.dumps(complete))
+            with self.assertRaisesRegex(ValueError, 'incompatible completion record'):
+                run_entries(root / 'run', splits, root / 'data', '0')
+            complete['config']['script_sha256'] = config['script_sha256']
+            complete_path.write_text(json.dumps(complete))
             extra = root / 'run/fold_0/predictions/unexpected/e/SEG_pred.nii.gz'
             extra.parent.mkdir(parents=True)
             extra.touch()

@@ -12,12 +12,24 @@ if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import config as settings
+from methods.manu_unet.training_runtime import (
+    CLEANUP_PREDECESSOR, SOURCE_CHAIN_PREDECESSOR, approved_source_migration,
+    atomic_json, compatible_config, file_hash, identity, implementation_hash, source_hashes,
+)
 
 ARMS = {'voxel': ('voxel', 'dice'),
         'lesion-balanced': ('lesion-balanced', 'dice'),
         'lesion-balanced-dice-ce': ('lesion-balanced', 'dice-ce')}
 # Exact launcher before shared evaluation checks and scoring cleanup.
 CLEANUP_PILOT_PREDECESSOR = 'f23dd213d83fc553416f4ba83c1e001c70ae113c2a57b7c2578a2595bc0f4bae'
+SOURCE_CHAIN_PILOT_PREDECESSOR = '466f778c04505757921d3090ebf9aca807ccb917ec623d8c73c99e35be721320'
+PRE_MIGRATION_EVALUATOR = '47b427308816acdc218dd23948de8ac6628fc84cf2a3f8f4a431a4f50f405faf'
+PILOT_SOURCES = (
+    'methods/manu_unet/train_sampling_pilot.py', 'scripts/train_sampling_pilot.py',
+    'methods/manu_unet/predict_inner_validation.py', 'scripts/predict_inner_validation.py',
+    'scripts/analysis_common.py', 'scripts/evaluation_artifacts.py',
+    'scripts/evaluate_segmentation.py', 'scripts/segmentation_metrics.py',
+)
 
 
 def pilot_commands(root, splits, strategy, smoke, resume):
@@ -81,13 +93,14 @@ def loss_comparison(reference, candidate):
 
 
 def freeze_protocol(root, splits, require_existing=False):
-    from scripts.training_runtime import CLEANUP_PREDECESSOR, atomic_json, file_hash, implementation_hash
+    sources = source_hashes(PILOT_SOURCES)
     protocol = {'fold': settings.SAMPLING_PILOT_FOLD, 'patch': settings.SAMPLING_PILOT_PATCH,
                 'inspection_epoch': settings.SAMPLING_PILOT_STOP_EPOCH, 'schedule_epochs': settings.EPOCHS,
                 'splits_sha256': file_hash(splits), 'trainer_sha256': implementation_hash(),
                 'config_sha256': file_hash(Path(settings.__file__)),
-                'pilot_launcher_sha256': file_hash(Path(__file__)),
-                'metric_source_sha256': {name: file_hash(settings.PROJECT_ROOT / 'scripts' / name)
+                'pilot_launcher_sha256': sources['methods/manu_unet/train_sampling_pilot.py'],
+                'pilot_source_sha256': sources,
+                'metric_source_sha256': {name: sources[f'scripts/{name}']
                                          for name in ('segmentation_metrics.py', 'evaluate_segmentation.py')},
                 'arms': {name: {'sampling': spec[0], 'loss': spec[1]} for name, spec in ARMS.items()},
                 'commands': list(pilot_commands(root, splits, 'all', False, False)),
@@ -106,19 +119,25 @@ def freeze_protocol(root, splits, require_existing=False):
         saved = json.loads(path.read_text())
         if saved == protocol:
             return saved
-        migrated = {**saved}
-        if (saved.get('trainer_sha256'), saved.get('pilot_launcher_sha256')) == (
-                CLEANUP_PREDECESSOR, CLEANUP_PILOT_PREDECESSOR):
-            migrated.update(trainer_sha256=protocol['trainer_sha256'],
-                            pilot_launcher_sha256=protocol['pilot_launcher_sha256'])
-        if migrated != protocol:
+        # Reconstruct the exact protocol shape that each reviewed predecessor used.
+        # Do not replace digests in the saved record before checking its identity.
+        expected = {**protocol}
+        del expected['pilot_source_sha256']
+        expected['metric_source_sha256'] = {**protocol['metric_source_sha256'],
+                                            'evaluate_segmentation.py': PRE_MIGRATION_EVALUATOR}
+        predecessors = ((SOURCE_CHAIN_PREDECESSOR, SOURCE_CHAIN_PILOT_PREDECESSOR),
+                        (CLEANUP_PREDECESSOR, CLEANUP_PILOT_PREDECESSOR))
+        destination = identity({'trainer': protocol['trainer_sha256'], 'pilot': sources})
+        if (not any(saved == {**expected, 'trainer_sha256': trainer, 'pilot_launcher_sha256': launcher}
+                    for trainer, launcher in predecessors)
+                or not approved_source_migration('pilot_v2', destination)):
             raise ValueError('Pilot protocol/source/settings changed; preserve this experiment and choose a fresh root')
-        migration = root / 'cleanup-protocol-migration.json'
+        migration = root / 'source-chain-protocol-migration.json'
         if not migration.exists():
-            atomic_json(migration, {'reason': 'Verified import/scoring cleanup and shared evaluation integrity checks; '
+            atomic_json(migration, {'reason': 'Pin the pilot launcher, adapters and evaluation helpers; '
                                              'scientific settings, thresholds and metric definitions unchanged',
                                     'original_protocol': saved, 'current_protocol': protocol})
-        print('Using verified cleanup migration; original pilot protocol preserved.', flush=True)
+        print('Using verified source identity migration; original pilot protocol preserved.', flush=True)
         return saved
     else:
         if require_existing:
@@ -140,7 +159,12 @@ def validate_arm_configs(configs):
         if loss == 'dice-ce' and science.get('loss_weights') != {'dice': settings.LOSS_DICE_WEIGHT, 'cross_entropy': settings.LOSS_CE_WEIGHT}:
             raise ValueError('Combined loss weights differ from frozen configuration')
 
+    trainer = implementation_hash()
+
     def normalize(config, *, sampling=False, loss=False):
+        current = {**config, 'script_sha256': trainer}
+        if compatible_config(config, current):
+            config = current
         ignore = ({'patch_sampling', 'lesion_index'} if sampling else set()) | ({'loss', 'loss_weights'} if loss else set())
         result = {**config, 'scientific': {k: v for k, v in config['scientific'].items() if k not in ignore}}
         if sampling:
@@ -156,7 +180,6 @@ def validate_arm_configs(configs):
 
 def evaluate_pilot(root, splits, review):
     from scripts.analysis_common import load_evaluation, match_evaluations, new_report, provenance
-    from scripts.training_runtime import atomic_json, file_hash
     configs = {}
     for arm in ARMS:
         checkpoint = root / arm / f'fold_{settings.SAMPLING_PILOT_FOLD}' / 'best.pt'

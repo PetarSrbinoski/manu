@@ -146,12 +146,15 @@ def test_empty_reference_rejected_and_pilot_is_preview_only(tmp_path, monkeypatc
     assert commands[0] != commands[1]
 
 
+@pytest.mark.parametrize('migration_name', ['cleanup', 'source-chain'])
 @pytest.mark.parametrize('sampling,loss_name', [('voxel', 'dice'), ('lesion-balanced', 'dice'),
                                              ('lesion-balanced', 'dice-ce')])
-def test_training_epoch_resume_across_cleanup_matches_uninterrupted(tmp_path, monkeypatch, sampling, loss_name):
+def test_training_epoch_resume_across_source_changes_matches_uninterrupted(
+        tmp_path, monkeypatch, sampling, loss_name, migration_name):
     from test_training import make_data
     from scripts import train
-    from scripts.training_runtime import CLEANUP_PREDECESSOR
+    from scripts.training_runtime import CLEANUP_PREDECESSOR, SOURCE_CHAIN_PREDECESSOR
+    predecessor = CLEANUP_PREDECESSOR if migration_name == 'cleanup' else SOURCE_CHAIN_PREDECESSOR
     root = tmp_path / 'data'
     make_data(root)
     monkeypatch.setattr(train, 'build_model', lambda: torch.nn.Conv3d(2, 2, 1))
@@ -161,18 +164,19 @@ def test_training_epoch_resume_across_cleanup_matches_uninterrupted(tmp_path, mo
             '--expected-exams', '10', '--expected-patients', '10']
     train.main(base + ['--output', str(tmp_path / 'continuous')])
     train.main(base + ['--output', str(tmp_path / 'resumed'), '--stop-after-epoch', '1'])
-    # Exercise the exact pre-cleanup checkpoint/run migration on temporary data.
+    # Exercise the exact historical checkpoint/run migration on temporary data.
     output = tmp_path / 'resumed'
     for path in (output / 'fold_0').glob('*.pt'):
         state = torch.load(path, weights_only=False)
-        state['config']['script_sha256'] = CLEANUP_PREDECESSOR
+        state['config']['script_sha256'] = predecessor
         torch.save(state, path)
     record = json.loads((output / 'run.json').read_text())
-    record['config']['script_sha256'] = CLEANUP_PREDECESSOR
+    record['config']['script_sha256'] = predecessor
     (output / 'run.json').write_text(json.dumps(record))
     train.main(base + ['--output', str(tmp_path / 'resumed'), '--resume'])
-    migration = json.loads((output / 'cleanup-resume-migration.json').read_text())
+    migration = json.loads((output / f'{migration_name}-resume-migration.json').read_text())
     assert migration['previous_run'] == record
+    assert migration['resumed_run'] == json.loads((output / 'run.json').read_text())
     left = torch.load(tmp_path / 'continuous/fold_0/last.pt', weights_only=False)
     right = torch.load(tmp_path / 'resumed/fold_0/last.pt', weights_only=False)
     assert left['epoch'] == right['epoch'] == 2

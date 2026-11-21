@@ -30,7 +30,7 @@ from scripts.training_data import (
     verify_completed_fold,
 )
 from scripts.training_options import parse_args, resolved_config, stopping_policy
-from scripts.training_runtime import (
+from methods.manu_unet.training_runtime import (
     LOGGER, atomic_json, atomic_torch_save, build_model, build_loss, compatible_config,
     early_stopping_status, elapsed_time, environment_info, gpu_peak, hardware_info,
     log_progress, random_state, reset_peak, restore_checkpoint, run_logging,
