@@ -13,8 +13,15 @@ if __package__ in (None, ''):
 
 import config as settings
 from methods.manu_unet.training_runtime import (
-    CLEANUP_PREDECESSOR, SOURCE_CHAIN_PREDECESSOR, approved_source_migration,
-    atomic_json, compatible_config, file_hash, identity, implementation_hash, source_hashes,
+    CLEANUP_PREDECESSOR,
+    SOURCE_CHAIN_PREDECESSOR,
+    approved_source_migration,
+    atomic_json,
+    compatible_config,
+    file_hash,
+    identity,
+    implementation_hash,
+    source_hashes,
 )
 
 ARMS = {'voxel': ('voxel', 'dice'),
@@ -94,14 +101,15 @@ def loss_comparison(reference, candidate):
 
 def freeze_protocol(root, splits, require_existing=False):
     sources = source_hashes(PILOT_SOURCES)
+    metrics_sources = {name: sources[f'scripts/{name}']
+                       for name in ('segmentation_metrics.py', 'evaluate_segmentation.py')}
     protocol = {'fold': settings.SAMPLING_PILOT_FOLD, 'patch': settings.SAMPLING_PILOT_PATCH,
                 'inspection_epoch': settings.SAMPLING_PILOT_STOP_EPOCH, 'schedule_epochs': settings.EPOCHS,
                 'splits_sha256': file_hash(splits), 'trainer_sha256': implementation_hash(),
                 'config_sha256': file_hash(Path(settings.__file__)),
                 'pilot_launcher_sha256': sources['methods/manu_unet/train_sampling_pilot.py'],
                 'pilot_source_sha256': sources,
-                'metric_source_sha256': {name: sources[f'scripts/{name}']
-                                         for name in ('segmentation_metrics.py', 'evaluate_segmentation.py')},
+                'metric_source_sha256': metrics_sources,
                 'arms': {name: {'sampling': spec[0], 'loss': spec[1]} for name, spec in ARMS.items()},
                 'commands': list(pilot_commands(root, splits, 'all', False, False)),
                 'criteria': {'minimum_small_recall_gain': settings.SAMPLING_PILOT_MIN_SMALL_RECALL_GAIN,
@@ -123,7 +131,7 @@ def freeze_protocol(root, splits, require_existing=False):
         # Do not replace digests in the saved record before checking its identity.
         expected = {**protocol}
         del expected['pilot_source_sha256']
-        expected['metric_source_sha256'] = {**protocol['metric_source_sha256'],
+        expected['metric_source_sha256'] = {**metrics_sources,
                                             'evaluate_segmentation.py': PRE_MIGRATION_EVALUATOR}
         predecessors = ((SOURCE_CHAIN_PREDECESSOR, SOURCE_CHAIN_PILOT_PREDECESSOR),
                         (CLEANUP_PREDECESSOR, CLEANUP_PILOT_PREDECESSOR))
@@ -179,7 +187,12 @@ def validate_arm_configs(configs):
 
 
 def evaluate_pilot(root, splits, review):
-    from scripts.analysis_common import load_evaluation, match_evaluations, new_report, provenance
+    from scripts.analysis_common import (
+        load_evaluation,
+        match_evaluations,
+        new_report,
+        provenance,
+    )
     configs = {}
     for arm in ARMS:
         checkpoint = root / arm / f'fold_{settings.SAMPLING_PILOT_FOLD}' / 'best.pt'
