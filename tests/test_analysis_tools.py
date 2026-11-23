@@ -169,13 +169,14 @@ class InputTests(unittest.TestCase):
             from scripts.audit_sampling import select_training
             selected = select_training(recovered, manifest, 0, 2, 9)
             self.assertTrue(all(c.patient in manifest['folds'][0]['train'] for c in selected))
-            from methods.manu_unet.training_runtime import SOURCE_CHAIN_PREDECESSOR, implementation_hash
+            from methods.manu_unet import training_runtime as runtime
+
             config = {'split_id': manifest['identity'], 'scientific': {'smoke': False},
-                      'script_sha256': implementation_hash()}
+                      'script_sha256': runtime.implementation_hash()}
             (root / 'run/fold_0').mkdir(parents=True)
-            (root / 'run/run.json').write_text(json.dumps({'config': config}))
+            run_path = root / 'run/run.json'
             complete_path = root / 'run/fold_0/complete.json'
-            complete = {'config': {**config, 'script_sha256': SOURCE_CHAIN_PREDECESSOR},
+            complete = {'config': {**config, 'script_sha256': runtime.SOURCE_CHAIN_PREDECESSOR},
                         'split_id': manifest['identity'],
                         'held_out_cases': [c.id for c in recovered if c.patient in manifest['folds'][0]['held_out']]}
             complete_path.write_text(json.dumps(complete))
@@ -184,7 +185,14 @@ class InputTests(unittest.TestCase):
                     path = root / 'run/fold_0/predictions' / c.id / 'SEG_pred.nii.gz'
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.touch()
-            entries = run_entries(root / 'run', splits, root / 'data', '0')
+            run_path.write_text(json.dumps({'config': config}))
+            with self.assertRaisesRegex(ValueError, 'incompatible completion record'):
+                run_entries(root / 'run', splits, root / 'data', '0')
+            # Publish the checked migration, then simulate a subsequent source revision.
+            run_path.write_text(json.dumps({'config': complete['config']}))
+            runtime.save_run_record(root / 'run', {'config': config}, resume=True)
+            with patch.object(runtime, 'implementation_hash', return_value='later-source'):
+                entries = run_entries(root / 'run', splits, root / 'data', '0')
             self.assertEqual(len(entries), len([c for c in recovered if c.patient in manifest['folds'][0]['held_out']]))
             complete['config']['script_sha256'] = 'unknown'
             complete_path.write_text(json.dumps(complete))
