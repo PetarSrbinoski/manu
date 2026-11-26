@@ -10,6 +10,8 @@ Start here to find the implementation. Use the [experiment index](../experiments
 
 ## Add a method
 
-Use a stable `snake_case` ID and create `methods/<method_id>/README.md`. Keep the implementation and its method-specific settings, prompts and dependency files together. Document the inputs, native-grid outputs, code or model revision, and how to preview and verify commands. Register the method here. Add studies and generated outputs using the [experiment layout](../experiments/README.md#start-a-new-experiment). A change in seed, patch size, sampler, loss or checkpoint does not by itself need another method folder.
+Use the [placement guide](../docs/work-placement.md) to decide whether the work needs a new method.
+
+Use a stable `snake_case` ID and create `methods/<method_id>/README.md`. Keep the implementation and its method-specific settings, prompts and dependency files together. Document the inputs, native-grid outputs, code or model revision, and how to preview and verify commands. Register the method here. Add studies and generated outputs using the [experiment layout](../experiments/README.md#start-a-new-experiment).
 
 Reuse the [saved-mask manifest contract](../docs/analysis.md#evaluate-saved-predictions) for evaluation. Keep a method's model, preprocessing and checkpoint assumptions in its own code. Follow [AGENTS.md](../AGENTS.md) before downloading models, moving data or starting a run.

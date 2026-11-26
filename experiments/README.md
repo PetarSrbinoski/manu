@@ -9,7 +9,9 @@ This directory contains only README files. Start here to find a study's protocol
 
 ## Start a new experiment
 
-1. Choose a stable lower-case, hyphenated study ID. Add `experiments/<study-id>/README.md` and register it in the table above. Record the research question, method and comparator, split roles, checkpoint rule, metrics, and code or model revisions. Record any known training overlap.
+Use the [placement guide](../docs/work-placement.md) to decide whether the work needs a new study.
+
+1. Choose a stable lower-case, hyphenated study ID. Add `experiments/<study-id>/README.md` and register it in the table above. Record the research question, inputs, methods or analysis workflow, comparator, metrics, and code or model revisions. Record split roles, checkpoint selection and any known training overlap where they apply; say why if they do not.
 2. Describe the protocol and overrides in the study README. Put reusable training, inference, preprocessing, prompts and dependencies in `methods/<method_id>/`. A cross-method study links to each method instead of copying its code.
-3. Send generated outputs to a fresh `runs/<method_id>/<study-id>/<run-id>/` directory. Use it for resolved settings, split identity, source and model revisions, logs, checkpoints, predictions and reports. Keep variants in separate run directories. Resume an existing run only if its recorded settings and identities still match.
+3. Send generated outputs to a fresh `runs/<method_id>/<study-id>/<run-id>/` directory. For study-level analysis with no single method owner, use `runs/analysis/<study-id>/<run-id>/`. Record resolved settings, input identities, source revisions and generated artifacts; include split and model provenance where applicable. Keep variants in separate run directories. Resume an existing run only if its recorded settings and identities still match.
 4. Put approved, lightweight summaries in `docs/research-results/YYYY-MM-DD-<study-id>.md` and link them from the study README. State the cohort, split role, metrics and limitations. Keep raw logs, scans, masks, checkpoints and credentials out of Git. Check `git diff --cached --name-only` before committing to catch files that ignore rules miss. Do not overwrite historical records or relocate existing runs to fit the new convention.

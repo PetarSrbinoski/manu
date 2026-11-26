@@ -10,6 +10,7 @@ __pycache__/
 !/docs/TODO.md
 !/docs/analysis.md
 !/docs/code-map.md
+!/docs/work-placement.md
 !/docs/architecture-cleanup-and-pilot-results-summary.md
 !/docs/research-results/*.md
 !/methods/README.md
