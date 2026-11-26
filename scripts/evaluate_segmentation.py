@@ -9,7 +9,7 @@ import sys
 if __package__ in (None, ''):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from methods.manu_unet.training_runtime import atomic_json, file_hash
+from methods.manu_unet.training_runtime import atomic_json, file_hash, matches_source_transition
 from scripts.analysis_common import load_splits, new_report, provenance, write_csv
 from scripts.training_data import fold_cases
 
@@ -17,18 +17,26 @@ from scripts.training_data import fold_cases
 def matches_completed_config(run: Path, saved: dict, current: dict) -> bool:
     if saved == current:
         return True
-    # Evaluation reads existing predictions. Require a recorded source-only
-    # transition, not the trainer code that happened to produce them.
-    if ('script_sha256' not in saved or 'script_sha256' not in current
-            or {**saved, 'script_sha256': current['script_sha256']} != current):
-        return False
-    for name in ('cleanup', 'source-chain'):
+    # Compare records, not live trainer bytes. A completed fold can predate
+    # several resumes, so follow audited transitions with exact endpoints.
+    transitions = []
+    for path in run.glob('*-resume-migration.json'):
         try:
-            audit = json.loads((run / f'{name}-resume-migration.json').read_text())
-            if audit['previous_run']['config'] == saved and audit['resumed_run']['config'] == current:
-                return True
+            audit = json.loads(path.read_text())
+            before = audit['previous_run']['config']
+            after = audit['resumed_run']['config']
+            if isinstance(before, dict) and isinstance(after, dict) and matches_source_transition(before, after):
+                transitions.append((before, after))
         except (OSError, ValueError, TypeError, KeyError):
             continue
+    reachable = [saved]
+    for config in reachable:
+        for before, after in transitions:
+            if config == before:
+                if after == current:
+                    return True
+                if after not in reachable:
+                    reachable.append(after)
     return False
 
 

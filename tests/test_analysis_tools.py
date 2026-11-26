@@ -171,7 +171,8 @@ class InputTests(unittest.TestCase):
             self.assertTrue(all(c.patient in manifest['folds'][0]['train'] for c in selected))
             from methods.manu_unet import training_runtime as runtime
 
-            config = {'split_id': manifest['identity'], 'scientific': {'smoke': False},
+            config = {'split_id': manifest['identity'], 'scientific': {'smoke': False, 'patch_sampling': 'voxel',
+                                     'early_stopping': runtime.PILOT_STOPPING_POLICY},
                       'script_sha256': runtime.implementation_hash()}
             (root / 'run/fold_0').mkdir(parents=True)
             run_path = root / 'run/run.json'
@@ -194,11 +195,25 @@ class InputTests(unittest.TestCase):
             with patch.object(runtime, 'implementation_hash', return_value='later-source'):
                 entries = run_entries(root / 'run', splits, root / 'data', '0')
             self.assertEqual(len(entries), len([c for c in recovered if c.patient in manifest['folds'][0]['held_out']]))
+            intermediate = complete['config']
+            legacy = {**intermediate, 'script_sha256': runtime.AMP_FORWARD_PREDECESSOR,
+                      'scientific': {'smoke': False}}
+            audit_path = root / 'run/amp-forward-resume-migration.json'
+            historical_audit = {'previous_run': {'config': legacy}, 'resumed_run': {'config': intermediate}}
+            audit_path.write_text(json.dumps(historical_audit))
+            complete['config'] = legacy
+            complete_path.write_text(json.dumps(complete))
+            with patch.object(runtime, 'implementation_hash', return_value='later-source'):
+                self.assertEqual(run_entries(root / 'run', splits, root / 'data', '0'), entries)
+            historical_audit['resumed_run'] = {'config': {**intermediate, 'split_id': 'other'}}
+            audit_path.write_text(json.dumps(historical_audit))
+            with self.assertRaisesRegex(ValueError, 'incompatible completion record'):
+                run_entries(root / 'run', splits, root / 'data', '0')
             complete['config']['script_sha256'] = 'unknown'
             complete_path.write_text(json.dumps(complete))
             with self.assertRaisesRegex(ValueError, 'incompatible completion record'):
                 run_entries(root / 'run', splits, root / 'data', '0')
-            complete['config']['script_sha256'] = config['script_sha256']
+            complete['config'] = config
             complete_path.write_text(json.dumps(complete))
             extra = root / 'run/fold_0/predictions/unexpected/e/SEG_pred.nii.gz'
             extra.parent.mkdir(parents=True)

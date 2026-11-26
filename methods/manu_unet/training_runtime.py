@@ -305,14 +305,22 @@ def compatible_config(saved: dict, current: dict) -> bool:
     """Allow only verified source migrations with matching experiment settings."""
     if saved == current:
         return True
+    if not matches_source_transition(saved, current):
+        return False
+    destination = implementation_hash()
+    return current['script_sha256'] == destination and approved_source_migration('trainer_v2', destination)
+
+
+def matches_source_transition(saved: dict, current: dict) -> bool:
+    """Compare historical settings only; not authorization to resume execution."""
     source = saved.get('script_sha256')
     if source not in (AMP_OVERFLOW_PREDECESSOR, AMP_FORWARD_PREDECESSOR, PILOT_PREDECESSOR,
                       REFACTOR_PREDECESSOR, SCRIPTS_PREDECESSOR, PATHS_PREDECESSOR,
                       SAMPLING_PREDECESSOR, LOSS_PREDECESSOR, CLEANUP_PREDECESSOR,
                       SOURCE_CHAIN_PREDECESSOR):
         return False
-    destination = implementation_hash()
-    if current.get('script_sha256') != destination or not approved_source_migration('trainer_v2', destination):
+    destination = current.get('script_sha256')
+    if not isinstance(destination, str) or destination == source:
         return False
     migrated = {**saved, 'script_sha256': destination}
     if source in (CLEANUP_PREDECESSOR, SOURCE_CHAIN_PREDECESSOR):
