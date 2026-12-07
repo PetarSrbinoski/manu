@@ -1,0 +1,10 @@
+# Preserve raw execution bytes for the new RQ-U2 sources and synthetic tests.
+# Existing shared/trainer files retain their existing Git behaviour.
+/scripts/analyze_reference_lesions.py -text
+/scripts/report_reference_lesions.py -text
+/methods/manu_unet/analyze_reference_resampling.py -text
+/tests/test_reference_lesions.py -text
+/tests/test_reference_resampling.py -text
+/tests/test_reference_report.py -text
+# The revised public protocol has a stable LF checkout representation.
+/experiments/reference-lesion-analysis/README.md text eol=lf

@@ -4,6 +4,7 @@ This directory contains only README files. Start here to find a study's protocol
 
 | Experiment | Scope | Status |
 |---|---|---|
+| [Reference-lesion analysis (RQ-U2)](reference-lesion-analysis/README.md) | Reference size, SUVmax, deterministic preprocessing and metric-weighting illustrations | Completed exploratory reference study; see [aggregate results](../docs/research-results/2026-12-07-reference-lesion-analysis.md). |
 | [MANU U-Net](manu-unet/README.md) | The shared PyTorch/MONAI pipeline, the 96³ and 128³ comparison, and the 128³ sampling/loss pilot | The completed 128³ five-fold run is the current research baseline. |
 | [Legacy 10-epoch baseline](legacy-10-epoch/README.md) | The earlier Microsoft U-Net run and its historical comparisons | Archived. Its comparator B is not the current MANU baseline. |
 

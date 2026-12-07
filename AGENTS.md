@@ -2,6 +2,8 @@
 
 MANU is a research codebase for segmenting lymphoma lesions in PET/CT. Its goal is to learn which methods improve lesion segmentation over a reproducible baseline. It does not establish patient-level diagnosis or clinical performance. The completed 128³ run in the [MANU U-Net experiment](experiments/manu-unet/README.md) is the research baseline. That is not the trainer's default recipe.
 
+The existing autoPET and U-Net experiments are preliminary research and starter implementations. They are not the final methodology or a completed experimental study. Investigate additional approaches before settling on the final methodology. Preserve manuscript drafts, but prioritize research over manuscript writing and treat current results as provisional. Maintain the [incremental research record](docs/research-record.md) to support later manuscript development.
+
 ## Where to start
 
 - Adding work or unsure where it belongs? Use the [placement guide](docs/work-placement.md) to decide whether it needs a separate method, study, run, or documentation entry.
