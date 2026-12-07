@@ -1,6 +1,8 @@
-# MANU — lymphoma PET/CT segmentation
+# MANU lymphoma PET/CT segmentation
 
-Train a model to locate and segment lymphoma lesions in PET/CT scans. The baseline adapts [Microsoft’s MIT-licensed implementation](https://github.com/microsoft/lymphoma-segmentation-dnn/tree/81129243db3c868370a7664c9adc2ad52609484f).
+Train and evaluate research models that segment lymphoma lesions in PET/CT scans. The baseline adapts [Microsoft’s MIT-licensed implementation](https://github.com/microsoft/lymphoma-segmentation-dnn/tree/81129243db3c868370a7664c9adc2ad52609484f).
+
+Start with [AGENTS.md](AGENTS.md) for project goals and working rules. The [method index](methods/README.md) lists implementations. The [experiment index](experiments/README.md) lists studies and their evidence. The commands here are for [MANU U-Net](methods/manu_unet/README.md).
 
 The earlier 10-epoch Microsoft baseline (unmodified upstream code) and the pretrained autoPET III comparison, with their scripts and evaluation, are documented separately in [BASELINE_AND_AUTOPET3.md](BASELINE_AND_AUTOPET3.md).
 
@@ -16,7 +18,7 @@ Original images stay unchanged. Both visits of the repeated patient stay in the 
 
 ## Setup
 
-Use Python 3.12. The commands below start from the project root. From `scripts/`, use `python train.py` instead; data, output, split and cache paths always resolve relative to the project root. Absolute paths are also accepted.
+Use Python 3.12. Run the module commands below from the project root. Existing file commands such as `python scripts/train.py` still work. Relative data, output, split and cache paths for the trainer resolve from the project root.
 
 ```bash
 python3 -m venv .venv
@@ -29,50 +31,49 @@ For an existing environment, just activate it with `source .venv/bin/activate`.
 
 ## Run
 
+Read the [research and data rules](AGENTS.md#research-and-data-rules) before starting training or GPU work.
+
 ```bash
 # Audit the data and save patient splits; no training.
-python scripts/train.py --prepare
+python -m methods.manu_unet.train --prepare
 
 # Small execution check in a separate output directory.
-python scripts/train.py --smoke --output runs/smoke
+python -m methods.manu_unet.train --smoke --output runs/manu_unet/smoke/example
 
 # Train one fold, or all five sequentially.
-python scripts/train.py --fold 0
-python scripts/train.py --fold all
+python -m methods.manu_unet.train --fold 0
+python -m methods.manu_unet.train --fold all
 
 # Continue the existing experiment from its last saved epoch.
-python scripts/train.py --fold all --resume
+python -m methods.manu_unet.train --fold all --resume
 ```
 
 Running without arguments prints help. The smoke run uses two training examinations and one separate validation examination; it does not produce held-out results.
 
-## Compare 96³ and 128³ patches across all five folds
+## Patch comparison
 
 Use the existing trainer through the comparison launcher. It runs **all five folds
 at 96³, then all five at 128³**, sequentially on the selected GPU. Each size starts
 from scratch, with its own checkpoints and predictions. Both share the same
-patient/inner-validation splits. Defaults remain a 500-epoch cosine schedule with
-early stopping, training batch 1, 2 mm spacing and 16 CPU threads. Inference uses
-one window at a time to limit memory with the larger patches.
+patient and inner-validation splits. The launcher uses a smaller inference batch than the trainer default to limit memory with the larger patches.
 
 ```bash
 # From the project root; no environment activation needed.
 # Preview the commands without auditing data or launching training.
-.venv/bin/python scripts/train_patch_comparison.py
+.venv/bin/python -m methods.manu_unet.train_patch_comparison
 
-# Recommended first: bounded training + full-volume validation for BOTH sizes.
-# GPU fit is not yet verified. These checks do not establish segmentation quality.
-.venv/bin/python scripts/train_patch_comparison.py --smoke
+# Optional capacity check on your hardware, not a quality evaluation.
+.venv/bin/python -m methods.manu_unet.train_patch_comparison --smoke
 
 # Train BOTH sizes, five folds each (10 fold runs in total).
-.venv/bin/python scripts/train_patch_comparison.py --run
+.venv/bin/python -m methods.manu_unet.train_patch_comparison --run
 
 # Continue after interruption; verify/skip completed folds, resume partial folds.
-.venv/bin/python scripts/train_patch_comparison.py --run --resume
+.venv/bin/python -m methods.manu_unet.train_patch_comparison --run --resume
 
 # Alternatively, run one size at a time.
-.venv/bin/python scripts/train_patch_comparison.py --run --patch 96
-.venv/bin/python scripts/train_patch_comparison.py --run --patch 128
+.venv/bin/python -m methods.manu_unet.train_patch_comparison --run --patch 96
+.venv/bin/python -m methods.manu_unet.train_patch_comparison --run --patch 128
 ```
 
 Outputs are under `runs/patch-comparison/`: shared `splits.json`, separate
@@ -97,29 +98,15 @@ validation, not repeated outer-fold inspection, to choose further changes.
 
 ## Configuration and resume
 
-Edit [config.py](config.py) before a new experiment. CLI flags override its defaults. Current defaults are 64³ patches, training batch 1, learning rate `2e-4`, up to 500 epochs, validation every 2 epochs, 16 CPU threads and 8 inference windows per batch. The shared disk cache has a 160 GiB limit and keeps at least 40 GiB free; it fills as needed.
-
-Early stopping starts no earlier than epoch 100, after 25 validation checks without a Dice improvement greater than 0.001. Resume preserves its history and the original learning-rate schedule. The best checkpoint is still selected on every score improvement.
+[config.py](config.py) owns defaults for the training recipe, early stopping, resources and cache. Use CLI flags for experiment-specific overrides where available. Resume preserves early-stopping history and the original learning-rate schedule. The best checkpoint is selected on every score improvement.
 
 Keep the same scientific and resource settings across all five folds and on resume. Use a new output directory for changed settings. To pause at a chosen epoch without changing the schedule or running held-out inference:
 
 ```bash
-python scripts/train.py --fold 0 --resume --stop-after-epoch 100
+python -m methods.manu_unet.train --fold 0 --resume --stop-after-epoch 100
 ```
 
-Resume rejects incompatible settings, data, software versions and unknown source changes. Only the exact known AMP fixes, pilot stopping-policy upgrade, refactor, directory move and project-path fix are allowed by [training_runtime.py](scripts/training_runtime.py); accepted upgrades write `*-resume-migration.json` records.
-
-The architecture cleanup also permits the exact pre-cleanup trainer hash
-`4bcbfa2cc1457a49e1d4cee3deaaba133ababe842f870b28f933a91e8cdbc972`:
-only unused forwarding imports changed in the training loop module. Scientific,
-resource and version settings must still match; continuation records a
-`cleanup-resume-migration.json`. The pilot launcher accepts the exact paired
-pre-cleanup trainer/launcher hashes with all other protocol fields unchanged,
-retains the original `pilot_protocol.json`, and records a separate
-`cleanup-protocol-migration.json`. Review and pilot comparisons share completion,
-unique-examination and reference/PET identity checks in `analysis_common.py`.
-Verification covered identical training function bodies, 10,368 unchanged pilot
-scoring outputs and synthetic checkpoint continuation for all three pilot arms.
+Resume rejects changes to settings, data and software versions that make a run incompatible. [training_runtime.py](methods/manu_unet/training_runtime.py) allows only explicitly recognized source migrations and writes `*-resume-migration.json` records when it applies one to the run. The [pilot launcher](methods/manu_unet/train_sampling_pilot.py) separately checks its frozen protocol. See the [persisted boundaries](docs/code-map.md#persisted-boundaries) before changing a file that participates in either identity check.
 
 ## Results
 
@@ -135,7 +122,7 @@ Outputs default to `runs/full-training/`:
 | `fold_N/complete.json` | Fold completion record |
 | `metrics.json` | Summary after all five folds, with one prediction per examination |
 
-Check these files for current progress. Inner-validation Dice selects checkpoints; it is not the final held-out score or the percentage of lesions detected.
+Check these files for current progress. Inner-validation Dice selects checkpoints; it is not the final held-out score or the percentage of lesions detected. The [experiment summary](docs/architecture-cleanup-and-pilot-results-summary.md) records the completed 128³ research baseline and the later sampling/loss pilot. Use the recorded settings to reproduce that baseline. The trainer's defaults are not the baseline recipe.
 
 ## Research notes
 
@@ -143,37 +130,16 @@ The residual 3D U-Net takes CT and PET as inputs. It uses one random patch per t
 
 Mixed-precision recovery skips overflowing gradient updates and retries overflowing forward passes in float32 after restoring model buffers and random state. Persistent invalid results stop training. Reproduction evidence is saved locally under `runs/amp-reproduction/` and `runs/loss-reproduction/`; the pilot review is under `runs/pilot-review/`.
 
-This positive-only cohort cannot establish performance on lesion-negative examinations or patient-level lymphoma diagnosis. Lesion-level metrics, TMTV/SUVmax, the exploratory autoPET III comparison and a defined GenAI follow-up remain separate project tasks.
+See the [analysis guide](docs/analysis.md) for lesion detection, TMTV and SUVmax metrics, native-grid evaluation and other analysis tools. See the [research backlog](docs/TODO.md) for future work.
 
-## Tests and code
-
-Analysis tools for native-grid lesion/volume/SUV evaluation, patch memory/throughput
-benchmarks, sampling coverage and saved-checkpoint inner-validation predictions
-are described in [ANALYSIS_TOOLS.md](ANALYSIS_TOOLS.md). Each writes an isolated
-report and preserves its inputs.
-
-The opt-in lesion-balanced sampler, Dice+cross-entropy loss and three matched
-128³ inner-validation pilot arms are
-described in the [experiment summary](architecture-cleanup-and-pilot-results-summary.md#sampling-and-loss-pilot-128³). The original voxel
-sampler and Dice loss remain the defaults. Exact recorded source migrations
-allow unchanged older runs to resume; changing sampling/loss requires a fresh
-experiment directory. The pilot launcher runs only 128³, never the 96³ experiment.
-
-The user completed all three 50-epoch pilots and evaluation on 23 inner-validation
-examinations. Dice improved (0.516 → 0.531 → 0.565), but small-lesion detection
-declined (37 → 30 → 17 of 348); neither candidate passed the frozen screen.
-See [completed pilot results and next steps](architecture-cleanup-and-pilot-results-summary.md).
-A new five-fold candidate run and a fourth loss-only arm have not been launched.
+## Verification
 
 ```bash
 python -m pip install pytest==9.1.1 mypy==2.1.0
 python -m pytest -q
-python -m mypy --check-untyped-defs --follow-imports=skip --ignore-missing-imports scripts config.py
+python -m methods.manu_unet.train --help
 ```
 
-The CPU regression suite covers patient splits, geometry, caching, numerical
-recovery, resume, held-out routing, evaluation and opt-in sampling. These checks
-do not establish segmentation quality. CUDA multi-GPU execution remains
-unverified; use `--help` for optional DDP and resource settings.
+The CPU regression suite covers patient splits, geometry, caching, numerical recovery, resume, held-out routing, evaluation and opt-in sampling. These checks do not establish segmentation quality. CUDA multi-GPU execution remains unverified. Use `--help` for optional DDP and resource settings.
 
-The training loop is in `scripts/train.py`. Its helpers are `training_data.py`, `training_options.py`, `training_runtime.py` and `preprocessing_cache.py`, all under `scripts/`. Defaults stay in `config.py`.
+For type checks, run `python -m mypy --check-untyped-defs --follow-imports=skip --ignore-missing-imports methods/manu_unet scripts config.py`. The repository-wide command has existing diagnostics in analysis modules. Compare with the base revision or target the files you changed.

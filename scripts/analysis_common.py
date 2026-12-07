@@ -4,11 +4,14 @@ from __future__ import annotations
 import csv
 import importlib.metadata
 import json
-from pathlib import Path
 import platform
 import sys
+from pathlib import Path
 
-from scripts.training_data import Case, FILES, fold_cases
+# The byte-pinned pilot launcher still imports these names here.
+from scripts.evaluation_artifacts import load_evaluation as load_evaluation
+from scripts.evaluation_artifacts import match_evaluations as match_evaluations
+from scripts.training_data import FILES, Case, fold_cases
 from scripts.training_runtime import file_hash, identity
 
 
@@ -41,7 +44,7 @@ def load_splits(path: Path):
 def verify_case(case, root):
     if len(case.hashes) != 3:
         raise ValueError('Use an audited split manifest with three source hashes per examination')
-    for name, expected in zip(FILES, case.hashes):
+    for name, expected in zip(FILES, case.hashes, strict=True):
         if file_hash(root / case.id / name) != expected:
             raise ValueError(f'Source checksum differs: {case.id}/{name}')
 
@@ -58,16 +61,17 @@ def new_report(output: Path, protected=()):
 
 def provenance(**extra):
     names = ('numpy', 'nibabel', 'monai', 'torch', 'connected-components-3d')
-    packages = {}
+    packages: dict[str, str | None] = {}
     for name in names:
         try:
             packages[name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
             packages[name] = None
-    source = Path(__file__).parent
+    root = Path(__file__).resolve().parents[1]
+    sources = sorted([*root.glob('scripts/*.py'), *root.glob('methods/manu_unet/*.py')])
     return {'command': sys.argv, 'python': platform.python_version(), 'packages': packages,
-            'source_sha256': {p.name: file_hash(p) for p in sorted(source.glob('*.py'))},
-            'config_sha256': file_hash(source.parent / 'config.py'), **extra}
+            'source_sha256': {p.relative_to(root).as_posix(): file_hash(p) for p in sources},
+            'config_sha256': file_hash(root / 'config.py'), **extra}
 
 
 def write_csv(path, rows):
@@ -77,42 +81,3 @@ def write_csv(path, rows):
         writer = csv.DictWriter(stream, fieldnames=list(rows[0]), lineterminator='\n')
         writer.writeheader()
         writer.writerows(rows)
-
-
-def load_evaluation(folder):
-    """Load a completed evaluation without silently collapsing case identities.
-
-    Stored source hashes describe the inputs at evaluation time. Consumers that
-    read those source images must additionally verify their current contents.
-    """
-    manifest = json.loads((folder / 'manifest.json').read_text())
-    rows = json.loads((folder / 'metrics.json').read_text())
-    inputs = manifest['cases']
-    if (manifest['status'] != 'complete' or not rows
-            or len(rows) != len({r['case_id'] for r in rows})
-            or len(inputs) != len({r['case_id'] for r in inputs})):
-        raise ValueError('Evaluation must be complete with unique case identities')
-    metrics = {r['case_id']: r for r in rows}
-    sources = {r['case_id']: r for r in inputs}
-    if metrics.keys() != sources.keys():
-        raise ValueError('Evaluation metrics and manifest case IDs differ')
-    for case, row in metrics.items():
-        if (row['patient'] != sources[case]['patient']
-                or not case.startswith(row['patient'] + '/')):
-            raise ValueError('Evaluation patient/case identities differ')
-    return metrics, sources
-
-
-def match_evaluations(reference, candidate):
-    """Require the same examinations, reference metrics and reference/PET inputs."""
-    a, inputs_a = reference
-    b, inputs_b = candidate
-    if a.keys() != b.keys():
-        raise ValueError('Evaluation case IDs differ')
-    for case in a:
-        if any(a[case][field] != b[case][field]
-               for field in ('patient', 'GT_SUVmax', 'GT_TMTV_ml', 'gt_lesions')):
-            raise ValueError('Reference case metrics differ')
-        if any(inputs_a[case][field]['sha256'] != inputs_b[case][field]['sha256']
-               for field in ('pet', 'reference')):
-            raise ValueError('Reference/PET input hashes differ')

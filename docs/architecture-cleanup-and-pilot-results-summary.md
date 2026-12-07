@@ -23,7 +23,7 @@ validation for checkpoint selection and shared patient assignments. Outputs are
 under `runs/patch-comparison/patch96/` and `runs/patch-comparison/patch128/`.
 The configured recipe uses a 500-epoch cosine schedule with early stopping;
 completion does not imply every fold trained for all 500 epochs. See
-[training setup and commands](README.md#compare-96³-and-128³-patches-across-all-five-folds).
+[training setup and commands](../README.md#patch-comparison).
 
 Both CPU evaluation manifests are complete: 145 examinations / 144 patients per model. Case IDs and reference lesion counts, TMTV and SUVmax agree between reports. This is a descriptive comparison of one training realization per configuration; no significance claim is made.
 
@@ -76,7 +76,7 @@ The next steps identified on 2026-10-25 were to inspect small-lesion misses, sev
 | PETCT_0beb67c923/07-25-1999-NA-PET-CT Ganzkoerper  primaer mit KM-37911 | 0.8110 | 0.6271 |
 | PETCT_ae3074834a/07-26-2003-NA-PET-CT Ganzkoerper  primaer mit KM-46217 | 0.9191 | 0.7421 |
 
-Source reports: [96³ evaluation](runs/analysis/evaluation96/summary.json) and [128³ evaluation](runs/analysis/evaluation128/summary.json). No training or inference was launched during this comparison.
+Local source reports are `runs/analysis/evaluation96/summary.json` and `runs/analysis/evaluation128/summary.json`. No training or inference was launched during this comparison.
 
 ## Sampling and loss pilot: 128³
 
@@ -140,7 +140,9 @@ and recent validation scores fluctuate, so convergence is not established.
 Scores here should not be directly compared with the earlier 145-case outer-fold
 scores as though they used the same patients and training budget.
 
-### Next work (proposed, not launched or implemented)
+### Proposals at the time of review
+
+These were not launched or implemented as part of the pilot. See the [research backlog](TODO.md) for current planned work.
 
 1. Review paired predictions for lesions A detects but B/C miss, plus false
    positives. Record representative overlays and whether failures cluster by size.
@@ -153,12 +155,12 @@ scores as though they used the same patients and training budget.
 
 ### Local evidence
 
-- [Frozen protocol](runs/sampling-loss-pilot/pilot_protocol.json)
-- [Comparison and criteria](runs/sampling-loss-pilot/inner-review/comparison.json)
-- [Evaluation manifest](runs/sampling-loss-pilot/inner-review/manifest.json)
-- [A metrics](runs/sampling-loss-pilot/inner-review/voxel-metrics/summary.json)
-- [B metrics](runs/sampling-loss-pilot/inner-review/lesion-balanced-metrics/summary.json)
-- [C metrics](runs/sampling-loss-pilot/inner-review/lesion-balanced-dice-ce-metrics/summary.json)
+- Frozen protocol at `runs/sampling-loss-pilot/pilot_protocol.json`.
+- Comparison and criteria at `runs/sampling-loss-pilot/inner-review/comparison.json`.
+- Evaluation manifest at `runs/sampling-loss-pilot/inner-review/manifest.json`.
+- A metrics at `runs/sampling-loss-pilot/inner-review/voxel-metrics/summary.json`.
+- B metrics at `runs/sampling-loss-pilot/inner-review/lesion-balanced-metrics/summary.json`.
+- C metrics at `runs/sampling-loss-pilot/inner-review/lesion-balanced-dice-ce-metrics/summary.json`.
 
 Artifacts remain local under `runs/`; no GitHub publication or new training was
 performed during this documentation update.

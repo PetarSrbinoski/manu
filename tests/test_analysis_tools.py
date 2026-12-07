@@ -169,19 +169,52 @@ class InputTests(unittest.TestCase):
             from scripts.audit_sampling import select_training
             selected = select_training(recovered, manifest, 0, 2, 9)
             self.assertTrue(all(c.patient in manifest['folds'][0]['train'] for c in selected))
-            config = {'split_id': manifest['identity'], 'scientific': {'smoke': False}}
+            from methods.manu_unet import training_runtime as runtime
+
+            config = {'split_id': manifest['identity'], 'scientific': {'smoke': False, 'patch_sampling': 'voxel',
+                                     'early_stopping': runtime.PILOT_STOPPING_POLICY},
+                      'script_sha256': runtime.implementation_hash()}
             (root / 'run/fold_0').mkdir(parents=True)
-            (root / 'run/run.json').write_text(json.dumps({'config': config}))
-            (root / 'run/fold_0/complete.json').write_text(json.dumps({
-                'config': config, 'split_id': manifest['identity'],
-                'held_out_cases': [c.id for c in recovered if c.patient in manifest['folds'][0]['held_out']]}))
+            run_path = root / 'run/run.json'
+            complete_path = root / 'run/fold_0/complete.json'
+            complete = {'config': {**config, 'script_sha256': runtime.SOURCE_CHAIN_PREDECESSOR},
+                        'split_id': manifest['identity'],
+                        'held_out_cases': [c.id for c in recovered if c.patient in manifest['folds'][0]['held_out']]}
+            complete_path.write_text(json.dumps(complete))
             for c in recovered:
                 if c.patient in manifest['folds'][0]['held_out']:
                     path = root / 'run/fold_0/predictions' / c.id / 'SEG_pred.nii.gz'
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.touch()
-            entries = run_entries(root / 'run', splits, root / 'data', '0')
+            run_path.write_text(json.dumps({'config': config}))
+            with self.assertRaisesRegex(ValueError, 'incompatible completion record'):
+                run_entries(root / 'run', splits, root / 'data', '0')
+            # Publish the checked migration, then simulate a subsequent source revision.
+            run_path.write_text(json.dumps({'config': complete['config']}))
+            runtime.save_run_record(root / 'run', {'config': config}, resume=True)
+            with patch.object(runtime, 'implementation_hash', return_value='later-source'):
+                entries = run_entries(root / 'run', splits, root / 'data', '0')
             self.assertEqual(len(entries), len([c for c in recovered if c.patient in manifest['folds'][0]['held_out']]))
+            intermediate = complete['config']
+            legacy = {**intermediate, 'script_sha256': runtime.AMP_FORWARD_PREDECESSOR,
+                      'scientific': {'smoke': False}}
+            audit_path = root / 'run/amp-forward-resume-migration.json'
+            historical_audit = {'previous_run': {'config': legacy}, 'resumed_run': {'config': intermediate}}
+            audit_path.write_text(json.dumps(historical_audit))
+            complete['config'] = legacy
+            complete_path.write_text(json.dumps(complete))
+            with patch.object(runtime, 'implementation_hash', return_value='later-source'):
+                self.assertEqual(run_entries(root / 'run', splits, root / 'data', '0'), entries)
+            historical_audit['resumed_run'] = {'config': {**intermediate, 'split_id': 'other'}}
+            audit_path.write_text(json.dumps(historical_audit))
+            with self.assertRaisesRegex(ValueError, 'incompatible completion record'):
+                run_entries(root / 'run', splits, root / 'data', '0')
+            complete['config']['script_sha256'] = 'unknown'
+            complete_path.write_text(json.dumps(complete))
+            with self.assertRaisesRegex(ValueError, 'incompatible completion record'):
+                run_entries(root / 'run', splits, root / 'data', '0')
+            complete['config'] = config
+            complete_path.write_text(json.dumps(complete))
             extra = root / 'run/fold_0/predictions/unexpected/e/SEG_pred.nii.gz'
             extra.parent.mkdir(parents=True)
             extra.touch()
@@ -204,7 +237,7 @@ class SamplingTests(unittest.TestCase):
         import torch
         from monai.data import MetaTensor
         from scripts.audit_sampling import audit_volume
-        import config
+        import config as config
         torch.set_num_threads(1)
         gt = torch.zeros((1, 80, 80, 80))
         gt[:, 10:12, 10:12, 10:12] = 1
