@@ -1,0 +1,30 @@
+Bootstrap: docker
+From: python:3.11-slim
+
+# Container for methods/lesiontracer (LesionTracer / autoPET III winner, trained from scratch on MANU folds).
+# Build (needs approval; on a machine with --fakeroot rights):
+#   singularity build --fakeroot lesiontracer.sif hpc/lesiontracer.def
+# Versions match the local WSL environment in which the smoke test ran (~/venvs/autopet3).
+# The cu128 torch wheel needs an NVIDIA driver supporting CUDA 12.x; the job logs nvidia-smi.
+
+%post
+    set -e
+    apt-get update && apt-get install -y --no-install-recommends git build-essential &&  # gcc: torch.compile (nnU-Net default)
+    rm -rf /var/lib/apt/lists/*
+    pip install --no-cache-dir "torch==2.11.0" --index-url https://download.pytorch.org/whl/cu128
+    # The winning solution's nnU-Net fork, at the commit vendored in this repo (autopet-3-submission/).
+    git clone https://github.com/MIC-DKFZ/autopet-3-submission.git /opt/autopet-3-submission
+    git -C /opt/autopet-3-submission checkout 257afc3b197f8648ab5ba5e1755adabf45a3028a
+    pip install --no-cache-dir \
+        acvl_utils==0.2.6 dynamic_network_architectures==0.3.1 batchgenerators==0.25.5 \
+        batchgeneratorsv2==0.3.6 numpy==2.4.6 scipy==1.17.1 scikit-image==0.26.0 simpleitk==2.5.6 \
+        nibabel==5.4.2 blosc2==4.14.1 connected-components-3d pytest
+    pip install --no-cache-dir -e /opt/autopet-3-submission
+
+%environment
+    export PYTHONUNBUFFERED=1
+    export LESIONTRACER_REPO=/opt/autopet-3-submission
+
+%test
+    python -c "import torch, nnunetv2; print('torch', torch.__version__, '| nnunetv2', nnunetv2.__path__[0])"
+    python -c "from nnunetv2.training.nnUNetTrainer.autoPET3_Trainer import autoPET3_Trainer; print('autoPET3_Trainer ok')"

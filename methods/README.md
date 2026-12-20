@@ -7,6 +7,8 @@ Start here to find the implementation. Use the [experiment index](../experiments
 | [MANU U-Net](manu_unet/README.md) | Local PyTorch/MONAI trainer, inference and method-specific tools | Active. The completed 128³ run is the research comparator. |
 | [Microsoft lymphoma U-Net](microsoft_lymphoma_unet/README.md) | Archived upstream workflow and original comparison snapshot | Historical only. |
 | [autoPET III](autopet3/README.md) | Archived official-checkpoint inference workflow | Historical only. Its evaluated cases overlapped its training data. |
+| [LesionTracer on MANU folds](lesiontracer/README.md) | autoPET III winning solution (nnU-Net ResEncL + organ head), trained from scratch per outer fold; resumable SLURM job | New, primary model line. CPU-tested and smoke-tested locally; no HPC run yet. |
+| [Click-prompted foundation models](promptable_click/README.md) | SAM 3 and MedSAM2 fine-tuning and simulated-click evaluation, ported from the supervisors' notebooks; SLURM wrapper | New. CPU-tested; no GPU run yet. |
 
 ## Add a method
 
