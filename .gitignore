@@ -19,6 +19,10 @@ __pycache__/
 !/experiments/*/
 !/experiments/README.md
 !/experiments/*/README.md
+# Per-run registry: one folder per cluster run (spec + results md, plus the git code tag).
+!/run_log/
+!/run_log/**/
+!/run_log/**/*.md
 /methods/**/*.nii
 /methods/**/*.nii.gz
 /methods/**/*.pt
