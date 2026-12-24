@@ -1,0 +1,29 @@
+Bootstrap: docker
+From: pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+
+# Container for methods/promptable_click (SAM 3 and MedSAM2) on the FINKI GPU cluster.
+# Build:  singularity build --fakeroot manu_fm.sif hpc/manu_fm.def
+# (no --fakeroot rights? see "Without building an image" in methods/promptable_click/README.md)
+# After the first successful build, record the versions printed by
+#   singularity exec manu_fm.sif pip freeze > hpc/manu_fm.freeze.txt
+# and pin them here, so every run uses the same libraries.
+
+%post
+    set -e
+    apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+    pip install --no-cache-dir \
+        "transformers>=5.0" huggingface_hub hydra-core iopath \
+        nibabel==5.3.2 connected-components-3d==3.26.1 scipy SimpleITK pytest
+    # MedSAM2 code at the commit used by prof_input/medsam2_click_finetune.ipynb.
+    git clone https://github.com/bowang-lab/MedSAM2.git /opt/MedSAM2
+    git -C /opt/MedSAM2 checkout 332f30d420f1d1b08e2a79b3ae6a602458808383
+    # The optional CUDA extension is not compiled (as in the notebook): hole filling <= 8 px is skipped.
+
+%environment
+    export MEDSAM2_REPO=/opt/MedSAM2
+    export HF_HOME=/hf
+    export PYTHONUNBUFFERED=1
+
+%test
+    python -c "import torch, transformers, nibabel, cc3d, scipy; print('torch', torch.__version__, 'transformers', transformers.__version__)"
+    python -c "import sys; sys.path.insert(0, '/opt/MedSAM2'); import sam2; print('MedSAM2 import ok')"
