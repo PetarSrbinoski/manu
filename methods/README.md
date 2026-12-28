@@ -10,6 +10,7 @@ Start here to find the implementation. Use the [experiment index](../experiments
 | [LesionTracer on MANU folds](lesiontracer/README.md) | autoPET III winning solution (nnU-Net ResEncL + organ head), trained from scratch per outer fold; resumable SLURM job | New, primary model line. CPU-tested and smoke-tested locally; no HPC run yet. |
 | [Click-prompted foundation models](promptable_click/README.md) | SAM 3 and MedSAM2 fine-tuning and simulated-click evaluation, ported from the supervisors' notebooks; SLURM wrapper | New. CPU-tested; no GPU run yet. |
 | [Second-stage judge (MedGemma)](medgemma_filter/README.md) | Keeps or drops LesionTracer candidates; compared with simple classifiers; SLURM pilot | New. CPU-tested; no GPU run yet. |
+| [MedGemma → SAM 3](medgemma_sam3/README.md) | Zero-shot axial PET/CT localization followed by point-prompted 3D masks; standalone GPU handoff | CPU-tested; real-model CUDA smoke pending. |
 
 ## Add a method
 

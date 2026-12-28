@@ -1,3 +1,4 @@
+import argparse
 import csv
 import io
 import json
@@ -77,7 +78,12 @@ def download(url, total, info, target):
     partial.replace(target)
 
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description='Download public autoPET v2 lymphoma scans')
+    parser.add_argument('--output', type=Path, default=OUTPUT, help='Destination data root')
+    parser.add_argument('--case', help='Download only PET/CT for PATIENT/EXAM or "first"')
+    args = parser.parse_args(argv)
+
     with urlopen(METADATA, timeout=60) as response:
         rows = csv.DictReader(io.TextIOWrapper(response, encoding='utf-8-sig'))
         cases = {(r['Subject ID'], r['File Location'].split('/')[-2])
@@ -87,16 +93,36 @@ def main():
     url, total = archive['links']['content'], archive['size']
     with ZipFile(RemoteIndex(url, total)) as archive:
         entries = archive.infolist()
-    print(f'{len(cases)} examinations from {len({patient for patient, _ in cases})} patients')
+    files = FILES - {'SEG.nii.gz'} if args.case else FILES
+    selected = {}
     for info in entries:
         parts = info.filename.split('/')
-        if len(parts) != 4 or tuple(parts[1:3]) not in cases or parts[3] not in FILES:
+        case = tuple(parts[1:3])
+        if len(parts) != 4 or case not in cases or parts[3] not in files:
             continue
         if any(p in ('', '.', '..') or '\\' in p for p in parts):
             raise ValueError('Unsafe archive path')
-        target = OUTPUT.joinpath(*parts[1:])
-        download(url, total, info, target)
-        print(target.relative_to(OUTPUT), flush=True)
+        selected.setdefault('/'.join(case), {})[parts[3]] = info
+
+    if args.case:
+        complete = sorted(case for case, entries in selected.items() if entries.keys() == files)
+        case = next(iter(complete), None) if args.case == 'first' else args.case
+        if case not in complete:
+            parser.error(f'No complete public lymphoma PET/CT exam found for {args.case!r}')
+        selected = {case: selected[case]}
+    else:
+        print(f'{len(cases)} examinations from {len({patient for patient, _ in cases})} patients')
+
+    for case, entries in selected.items():
+        for name, info in entries.items():
+            target = args.output / case / name
+            if args.case and target.is_file():
+                continue
+            download(url, total, info, target)
+            if not args.case:
+                print(target.relative_to(args.output), flush=True)
+    if args.case:
+        print(case)
 
 
 if __name__ == '__main__':
