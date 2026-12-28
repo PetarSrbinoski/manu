@@ -21,9 +21,15 @@ This file is the canonical guide for project intent and ways of working. Old loc
 - Report results with the cohort, split role, checkpoint rule and metric definitions. Report lesion detection alongside overlap when judging a detection claim. Label exploratory results and distinguish recorded results from checks performed this session.
 - Get explicit approval before launching training, fine-tuning, GPU workloads, large downloads or installs, or transferring data or artifacts to a cluster or external service. CPU tests on synthetic fixtures and command previews are the default checks.
 
+## School cluster
+
+- Read the school's [Singularity images guide](docs/Singularity%20images%20guide.pdf) before preparing or running anything on the cluster. Confirm the current partition, scheduler limits, GPU resources, storage quotas and approved paths with the operator; treat the guide's job values as examples.
+- Use an approved Singularity image. Submit compute workloads through Slurm, not from a login shell. Request only the resources the job needs and use `singularity exec --nv` inside the allocation for GPU jobs. Do not install packages on the host or modify a shared image. Get explicit approval before submitting jobs, pulling/building images, or transferring data.
+- Use approved mounts: source code and original data read-only, and separate writable storage for caches, outputs and logs. Keep datasets, `.sif` images, environments, Slurm logs, caches and generated run artifacts out of Git and outside the cluster checkout.
+
 ## Making changes
 
-1. Check `git status` and preserve existing work. Trace the CLI or test to the module that owns the behavior before adding another helper or configuration value.
+1. Check `git status`, preserve existing work and fetch the latest `origin/main`. Make changes on a clearly named branch based on up-to-date `main`, never directly on `main`. After explicit approval, merge that branch into `main`; do not merge or push before approval. Trace the CLI or test to the module that owns the behavior before adding another helper or configuration value.
 2. Keep behavior-preserving refactors separate from scientific changes. Check whether a touched file contributes to a trainer or frozen-protocol hash. Do not bypass identity checks or silently approve an older source revision.
 3. Add a focused regression test for changed behavior and run the CPU suite when practical. For documentation-only edits, check the affected links and examples. Follow the [README verification commands](README.md#verification) for code changes. Report checks you could not run and do not treat a smoke test as evidence of model quality.
 4. On handoff, state what changed, what was verified and what is still open.

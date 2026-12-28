@@ -5,6 +5,7 @@ This directory contains only README files. Start here to find a study's protocol
 | Experiment | Scope | Status |
 |---|---|---|
 | [MANU U-Net](manu-unet/README.md) | The shared PyTorch/MONAI pipeline, the 96³ and 128³ comparison, and the 128³ sampling/loss pilot | The completed 128³ five-fold run is the current research baseline. |
+| [Whole-volume preprocessing](whole-volume-preprocessing/README.md) | Matched native whole-volume training with as-distributed CT vs. windowed CT | Scripts checked on synthetic data; no cohort training yet. |
 | [Legacy 10-epoch baseline](legacy-10-epoch/README.md) | The earlier Microsoft U-Net run and its historical comparisons | Archived. Its comparator B is not the current MANU baseline. |
 | [Promptable foundation models](promptable-fm-lymphoma/README.md) | SAM 3 and MedSAM2 with simulated clicks against the U-Net; planned MedGemma arm | Planned. No run yet. |
 

@@ -7,7 +7,7 @@ if [[ $# != 1 ]]; then
 fi
 
 requirements="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/requirements.lock"
-python3.12 -c 'import platform, sys; sys.exit(0 if sys.platform == "linux" and platform.machine() == "x86_64" else "Use Linux x86_64 with Python 3.12")'
+python3.12 -c 'import platform, sys; sys.exit(0 if sys.platform == "linux" and platform.machine() in ("x86_64", "aarch64") else "Use Linux x86_64 or aarch64 with Python 3.12")'
 python3.12 -m venv "$1"
 "$1/bin/python" -m pip install --only-binary=:all: -r "$requirements"
 "$1/bin/python" -m pip check
