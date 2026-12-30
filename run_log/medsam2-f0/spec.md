@@ -1,8 +1,8 @@
 # medsam2-f0 — MedSAM2 zero-shot PET-preprocessing screen, fold 0 inner validation
 
 - **Job:** MANU-medsam2-f0 (id 4806), submitted 2026-12-22; time limit 8 h per job
-- **Code:** not yet tagged. `methods/promptable_click/` is uncommitted. The cluster copy matches the laptop by SHA-256 (see Code identity). Tag `run/medsam2-f0` once the code is committed.
-- **Status:** queued (Priority)
+- **Code:** commit `c347fac` (`core.py` there differs from the copy that ran only in line endings). The cluster copy matches the laptop by SHA-256 (see Code identity). Tag `run/medsam2-f0` not created yet.
+- **Status:** done, COMPLETED 2026-12-28 ([results](results.md))
 
 ## Question
 Which PET preprocessing should MedSAM2 use in the click-prompted study ([promptable-fm-lymphoma](../../experiments/promptable-fm-lymphoma/README.md), run plan step 2)? This is a **selection run**, not a result: the winner is locked in the study README before any held-out or fine-tuning run. The final comparable 5-fold numbers come later (steps 3–4) and need their own run logs.

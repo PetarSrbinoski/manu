@@ -2,7 +2,7 @@
 
 - **Job:** MANU-lymphoma-norm (id 4705), submitted 2026-12-20
 - **Code:** git tag `run/lt-norm-4705` (commit 0b3629e)
-- **Status:** queued — not started. The first job builds the liver-normalized dataset, then trains folds 0–4.
+- **Status:** in progress (2026-12-30): folds 0–2 done and scored ([results](results.md)); fold 3 waits in the queue as job 5009. The first job built the liver-normalized dataset.
 
 ## Question
 The **with-preprocessing** arm of the with/without comparison: does liver-referenced SUV normalization improve lesion segmentation over raw SUV ([lt-raw-4704](../lt-raw-4704/spec.md)), with everything else identical?

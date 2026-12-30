@@ -2,7 +2,7 @@
 
 - **Job:** MANU-lymphoma-raw (id 4704), submitted 2026-12-20
 - **Code:** git tag `run/lt-raw-4704` (commit 0b3629e)
-- **Status:** running — fold 0 reached epoch 10, then requeued/held by the 2026-12-20 MUNGE-key maintenance; released 2026-12-21, waiting for a GPU. Resumes from the epoch-10 checkpoint.
+- **Status:** in progress (2026-12-30): fold 0 done and scored ([results](results.md)); fold 1 waits in the queue as job 4946.
 
 ## Question
 The **without-preprocessing** arm of the with/without comparison: does feeding the model raw SUV do better or worse than liver-normalized SUV ([lt-norm-4705](../lt-norm-4705/spec.md)), with everything else held fixed? This run is also, on its own, the automatic LesionTracer baseline on the MANU lymphoma folds.

@@ -16,10 +16,10 @@ Naming: `<run-id>` matches the run directory under `~/runs/...` (e.g. `lt-e500es
 ## Index
 | Run | Code tag | What | Status | Results |
 |---|---|---|---|---|
-| [lt-raw-4704](lt-raw-4704/spec.md) | `run/lt-raw-4704` | LesionTracer, folds 0–4, **raw SUV** (no preprocessing) | running (fold 0) | — |
-| [lt-norm-4705](lt-norm-4705/spec.md) | `run/lt-norm-4705` | LesionTracer, folds 0–4, **liver-normalized SUV** (preprocessing) | running (fold 2 next) | [fold 0, exploratory](lt-norm-4705/results.md) |
-| [medsam2-f0](medsam2-f0/spec.md) | not yet (code uncommitted) | MedSAM2 zero-shot PET-preprocessing screen (`suv`/`p99`/`liver`), fold 0 inner validation, job 4806 | queued | — |
-| [sam3-f0](sam3-f0/spec.md) | not yet (code uncommitted) | SAM 3 zero-shot PET-preprocessing screen (`suv`/`p99`/`liver`), fold 0 inner validation, job 4807 | queued | — |
+| [lt-raw-4704](lt-raw-4704/spec.md) | `run/lt-raw-4704` | LesionTracer, folds 0–4, **raw SUV** (no preprocessing) | running (fold 1 in progress) | [fold 0, exploratory](lt-raw-4704/results.md) |
+| [lt-norm-4705](lt-norm-4705/spec.md) | `run/lt-norm-4705` | LesionTracer, folds 0–4, **liver-normalized SUV** (preprocessing) | running (fold 3 in progress) | [folds 0–2, exploratory](lt-norm-4705/results.md) |
+| [medsam2-f0](medsam2-f0/spec.md) | not yet (code: `c347fac`) | MedSAM2 zero-shot PET-preprocessing screen (`suv`/`p99`/`liver`), fold 0 inner validation, job 4806 | done, no winner locked | [exploratory](medsam2-f0/results.md) |
+| [sam3-f0](sam3-f0/spec.md) | not yet (code: `c347fac`) | SAM 3 zero-shot PET-preprocessing screen (`suv`/`p99`/`liver`), fold 0 inner validation, job 4807 | done, no winner locked | [exploratory](sam3-f0/results.md) |
 
 ## spec.md template
 ```markdown
