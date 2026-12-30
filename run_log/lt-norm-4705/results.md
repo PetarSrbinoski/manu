@@ -55,6 +55,47 @@ The U-Net 128³ research baseline (five folds, 145 exams) has mean Dice 0.558, C
 
 **False positives are concentrated:** two exams account for 199 of the 325 C1 false positives (61 %). `PETCT_ddbb3c69f0` has 113 FP, 136 mL, Dice 0.69, 74 reference lesions and TMTV 1486 mL. `PETCT_a4ff5d0d9d` has 86 FP, 185 mL, Dice 0.46. Only one exam has Dice < 0.3: `PETCT_0223010e46` (Dice 0, reference 0.1 mL).
 
+## Fold 2, exploratory (scored 2026-12-30, on the laptop)
+
+**Cohort:** fold 2 held-out, 29 examinations / 29 patients. **Model:** same lane (jobs 4705 and 4845); early stop after epoch 233 (last gain at epoch 158, best EMA pseudo Dice 0.861), complete 2026-12-28 15:21. **Checkpoint rule:** best = primary, final = secondary.
+
+**How it was scored:** as fold 1, with predictions copied from the cluster (70 files, SHA-256 matched: `heldout_f2.cluster.sha256`), new `*.local.json` manifests and `~/venvs/autopet3`. The unchanged evaluator ran in three parts per checkpoint; the parts were merged in the original case order with the evaluator's own `summarize` (`merged_from_shards` in `manifest.json`). Reports (laptop only): `runs/lesiontracer/lt-e500es-livernorm-v1/evaluation_f2_{best,final}/`, both `complete`.
+
+| Metric | best (primary) | final |
+|---|---|---|
+| Dice per exam, mean / median | **0.704** / 0.819 | 0.709 / 0.824 |
+| Lesion recall C1, pooled | **50.5 %** (282/558) | 50.0 % (279/558) |
+| — ≥ 0.1 mL | 68.7 % (281/409) | 68.2 % |
+| — large ≥ 10 mL | 98.5 % (64/65) | 96.9 % |
+| — medium 1–10 mL | 85.5 % (153/179) | 83.8 % |
+| — small < 1 mL | 20.7 % (65/314) | 21.0 % |
+| Lesion precision C1, pooled | **62.8 %** (FP 206) | 72.5 % (FP 129) |
+| F1 (C1) | 0.560 | 0.592 |
+| FP volume per exam, mean / median (mL) | 8.1 / 1.02 | 5.8 / 0.50 |
+| FN volume per exam, mean (mL) | 5.8 | 9.5 |
+| TMTV absolute error, mean / median (mL) | 66.5 / 19.8 | 64.6 / 21.0 |
+| TMTV signed error, mean (mL) | −39.2 | −37.2 |
+| SUVmax absolute error, mean | 1.6 | 1.7 |
+
+**Five exams have Dice < 0.3 (best):** `PETCT_1f6b6b0548` (0.00, reference 1.2 mL), `PETCT_4076ea9a15` (0.00, 4.0 mL), `PETCT_108c1763d4` (0.07, 90.8 mL, only 3.1 mL predicted), `PETCT_ac75e49284` (0.20, 110 mL of false positives) and `PETCT_05808cf24e` (0.23, 237 mL reference, 75 mL predicted).
+
+## Folds 0 + 1 + 2 together (88 exams / 87 patients, exploratory)
+
+| Metric | best (primary) | final |
+|---|---|---|
+| Dice per exam, mean / median | **0.708** / 0.818 | 0.720 / 0.827 |
+| Lesion recall C1, pooled | **54.8 %** (1038/1894) | 55.0 % (1042/1894) |
+| — ≥ 0.1 mL | 73.0 % (1012/1387) | 72.6 % |
+| — large ≥ 10 mL | 98.7 % (220/223) | 96.9 % |
+| — medium 1–10 mL | 86.7 % (508/586) | 85.2 % |
+| — small < 1 mL | 28.6 % (310/1085) | 30.1 % |
+| Lesion precision C1, pooled | **64.9 %** (FP 622) | 67.7 % (FP 542) |
+| F1 (C1) | 0.594 | 0.607 |
+| FP / FN volume per exam, mean (mL) | 7.8 / 5.4 | 9.6 / 7.4 |
+| TMTV absolute error, mean / median (mL) | 74.0 / 25.3 | 71.6 / 21.5 |
+
+Dice by fold (best): 0.660, 0.762, 0.704. The raw arm has only fold 0 so far, so this says nothing new about whether liver normalization helps.
+
 ## Folds 0 + 1 together (59 exams, best checkpoint, exploratory)
 Computed from both folds' `per_case.csv` and pooled counts. The fold-0 reports were copied to the laptop next to fold 1.
 

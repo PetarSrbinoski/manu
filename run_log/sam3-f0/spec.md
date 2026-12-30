@@ -1,8 +1,8 @@
 # sam3-f0 — SAM 3 zero-shot PET-preprocessing screen, fold 0 inner validation
 
 - **Job:** MANU-sam3-f0 (id 4807), submitted 2026-12-22; time limit 12 h per job
-- **Code:** not yet tagged. `methods/promptable_click/` is uncommitted; same files and SHA-256 as [medsam2-f0](../medsam2-f0/spec.md#code-identity-sha-256-cluster--laptop-checked-2026-12-22). Tag `run/sam3-f0` once the code is committed.
-- **Status:** queued (Priority)
+- **Code:** commit `c347fac`; same files and SHA-256 as [medsam2-f0](../medsam2-f0/spec.md#code-identity-sha-256-cluster--laptop-checked-2026-12-22). Tag `run/sam3-f0` not created yet.
+- **Status:** done, COMPLETED 2026-12-28 ([results](results.md))
 
 ## Question
 Which PET preprocessing should SAM 3 use in the click-prompted study ([promptable-fm-lymphoma](../../experiments/promptable-fm-lymphoma/README.md), run plan step 2)? This is a **selection run**, not a result. The winner is locked in the study README before any held-out or fine-tuning run. It is chosen per model, so it may differ from MedSAM2's ([medsam2-f0](../medsam2-f0/spec.md)).
